@@ -1,4 +1,5 @@
-﻿using Raylib_cs;
+using MeadowMakers.Core;
+using Raylib_cs;
 
 namespace MeadowMakers.App;
 
@@ -21,14 +22,41 @@ internal class Program
 
         Texture2D background = Raylib.LoadTexture(backgroundPath);
 
+        MeadowBounds bounds = new MeadowBounds(WindowWidth, WindowHeight, MeadowBounds.DefaultMargin);
+        Meadow meadow = new Meadow(bounds);
+        MeadowRenderer meadowRenderer = new MeadowRenderer(meadow, background);
+        GameHud hud = new GameHud(meadow, WindowWidth, WindowHeight);
+
+        // Polymorphic render order: meadow objects underneath, UI always on top
+        List<IRenderable> renderLayers = new List<IRenderable>
+        {
+            meadowRenderer,
+            hud
+        };
+
         while (!Raylib.WindowShouldClose())
         {
+            float deltaTime = MathF.Min(Raylib.GetFrameTime(), 0.1f);
+
+            if (Raylib.IsKeyPressed(KeyboardKey.F1))
+            {
+                meadowRenderer.ShowActionFields = !meadowRenderer.ShowActionFields;
+            }
+
+            if (Raylib.IsKeyPressed(KeyboardKey.Space))
+            {
+                meadow.TogglePause();
+            }
+
+            hud.HandleInput();
+            meadow.Update(deltaTime);
+
             Raylib.BeginDrawing();
             Raylib.ClearBackground(Color.DarkGreen);
 
-            if (background.Id != 0)
+            for (int i = 0; i < renderLayers.Count; i++)
             {
-                Raylib.DrawTexture(background, 0, 0, Color.White);
+                renderLayers[i].Draw();
             }
 
             Raylib.EndDrawing();
