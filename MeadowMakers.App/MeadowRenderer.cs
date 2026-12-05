@@ -53,20 +53,12 @@ public class MeadowRenderer : IRenderable
             float x = strawberry.Position.X;
             float y = strawberry.Position.Y;
 
-            if (strawberry.BeingEaten)
-            {
-                float progress = strawberry.EatProgress / Strawberry.EatDurationSeconds;
-                float ringRadius = strawberry.Radius + 6f - progress * 4f;
-                Raylib.DrawCircleLines((int)x, (int)y, ringRadius, Color.Gold);
-            }
-
             if (berryTex.Id != 0)
             {
                 float aspect = berryTex.Width / (float)berryTex.Height;
                 float height = StrawberryDrawHeight;
                 float width = height * aspect;
-                Color tint = strawberry.BeingEaten ? new Color(255, 230, 230, 215) : Color.White;
-                DrawCenteredSprite(berryTex, x, y, width, height, flipHorizontal: false, tint);
+                DrawCenteredSprite(berryTex, x, y, width, height, flipHorizontal: false, Color.White);
             }
             else
             {
