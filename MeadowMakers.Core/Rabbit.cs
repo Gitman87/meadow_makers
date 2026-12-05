@@ -3,10 +3,14 @@ namespace MeadowMakers.Core;
 public class Rabbit : Animal
 {
     public const int MaxFoodEaten = 3;
-    public const float MaxHungerSeconds = 60f;
+    public const float MaxHungerSeconds = 120f;
     public const float FemaleWaitSeconds = 10f;
     public const float MatingDurationSeconds = 3f;
     public const float PregnancyDurationSeconds = 3f;
+    public const float MoveRestSeconds = 2f;
+    public const float AfterEatRestSeconds = 3f;
+    public const float AfterBirthRestSeconds = 3f;
+    public const float AfterMatingRestSeconds = 2f;
     public const float MinWanderDistance = 60f;
     public const float MaxWanderDistance = 600f;
 
@@ -32,6 +36,7 @@ public class Rabbit : Animal
     public int FoodEaten { get; private set; }
     public float Hunger { get; private set; }
     public bool SexReady { get; private set; }
+    public bool SearchingFemale => Alive && Sex == RabbitSex.Male && SexReady && !Mating;
     public bool Mating { get; private set; }
     public RabbitState State { get; private set; }
     public bool ReadyToGiveBirth { get; private set; }
@@ -175,7 +180,7 @@ public class Rabbit : Animal
 
     public void ScanForFood(IReadOnlyList<Strawberry> strawberries)
     {
-        if (!Alive || State != RabbitState.Wandering)
+        if (!Alive || State != RabbitState.Wandering || SearchingFemale)
         {
             return;
         }
@@ -227,6 +232,10 @@ public class Rabbit : Animal
                 UpdateWandering(deltaTime);
                 break;
 
+            case RabbitState.Resting:
+                UpdateResting(deltaTime);
+                break;
+
             case RabbitState.SeekingFood:
                 UpdateSeekingFood(deltaTime);
                 break;
@@ -258,7 +267,7 @@ public class Rabbit : Animal
         ReadyToGiveBirth = false;
         if (Alive)
         {
-            PickRandomWander();
+            EnterResting(AfterBirthRestSeconds);
         }
     }
 
@@ -312,6 +321,23 @@ public class Rabbit : Animal
 
         bool bounced = HandleWallBounce();
         if (!bounced && remainingWanderDistance <= 0.01f)
+        {
+            EnterResting(MoveRestSeconds);
+        }
+    }
+
+    private void EnterResting(float durationSeconds)
+    {
+        targetStrawberry = null;
+        targetMate = null;
+        State = RabbitState.Resting;
+        stateTimer = durationSeconds;
+    }
+
+    private void UpdateResting(float deltaTime)
+    {
+        stateTimer -= deltaTime;
+        if (stateTimer <= 0f)
         {
             PickRandomWander();
         }
@@ -399,7 +425,7 @@ public class Rabbit : Animal
             }
         }
 
-        PickRandomWander();
+        EnterResting(AfterEatRestSeconds);
     }
 
     private void EnterWaitingForMate()
@@ -483,7 +509,7 @@ public class Rabbit : Animal
         if (Sex == RabbitSex.Male)
         {
             FoodEaten = Math.Max(0, FoodEaten - 1);
-            PickRandomWander();
+            EnterResting(AfterMatingRestSeconds);
         }
         else
         {

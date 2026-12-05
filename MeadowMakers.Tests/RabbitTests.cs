@@ -24,12 +24,12 @@ public class RabbitTests
     }
 
     [Fact]
-    public void Rabbit_StarvesAfterSixtySecondsWithoutFood()
+    public void Rabbit_StarvesAfterMaxHungerSecondsWithoutFood()
     {
         MeadowBounds bounds = new MeadowBounds();
         Rabbit rabbit = new Rabbit(new Position(400f, 300f), RabbitSex.Male, bounds, new Random(2));
 
-        rabbit.Update(59.5f);
+        rabbit.Update(Rabbit.MaxHungerSeconds - 0.5f);
         Assert.True(rabbit.Alive);
 
         rabbit.Update(0.5f);
@@ -48,23 +48,72 @@ public class RabbitTests
         Assert.Equal(1, rabbit.FoodEaten);
         Assert.False(rabbit.SexReady);
         Assert.Equal(0f, rabbit.Hunger);
+        Assert.Equal(RabbitState.Resting, rabbit.State);
+
+        rabbit.Update(Rabbit.AfterEatRestSeconds);
+        Assert.Equal(RabbitState.Wandering, rabbit.State);
 
         FeedRabbitOneStrawberry(rabbit);
         Assert.Equal(3, rabbit.Stage);
         Assert.Equal(2, rabbit.FoodEaten);
         Assert.False(rabbit.SexReady);
 
+        rabbit.Update(Rabbit.AfterEatRestSeconds);
+
         FeedRabbitOneStrawberry(rabbit);
         Assert.Equal(3, rabbit.Stage);
         Assert.Equal(3, rabbit.FoodEaten);
         Assert.True(rabbit.SexReady);
+        Assert.True(rabbit.SearchingFemale);
 
-        // Eating a 4th strawberry keeps FoodEaten capped at 3 and resets Hunger
-        rabbit.Update(10f);
-        Assert.True(rabbit.Hunger >= 10f);
+        // Once SearchingFemale is true, the male ignores strawberries and only seeks a female
+        rabbit.Update(Rabbit.AfterEatRestSeconds);
+        Assert.Equal(RabbitState.Wandering, rabbit.State);
+
+        Strawberry nearbyBerry = new Strawberry(rabbit.Position);
+        rabbit.ScanForFood(new List<Strawberry> { nearbyBerry });
+        Assert.Equal(RabbitState.Wandering, rabbit.State);
+        Assert.False(nearbyBerry.BeingEaten);
+    }
+
+    [Fact]
+    public void Rabbit_RestsForTwoSecondsAfterFinishingWanderMove()
+    {
+        MeadowBounds bounds = new MeadowBounds();
+        Rabbit rabbit = new Rabbit(new Position(400f, 360f), RabbitSex.Male, bounds, new Random(5), 3, 0);
+        rabbit.SetDirectionForTesting(90f, 70f);
+
+        // Moves 70 px at 140 px/s -> finishes move in 0.5 s and starts resting
+        rabbit.Update(0.5f);
+        Assert.Equal(RabbitState.Resting, rabbit.State);
+        Position restPosition = rabbit.Position;
+
+        rabbit.Update(1.5f);
+        Assert.Equal(RabbitState.Resting, rabbit.State);
+        Assert.Equal(restPosition.X, rabbit.Position.X);
+        Assert.Equal(restPosition.Y, rabbit.Position.Y);
+
+        rabbit.Update(0.6f);
+        Assert.Equal(RabbitState.Wandering, rabbit.State);
+    }
+
+    [Fact]
+    public void Rabbit_RestsForThreeSecondsAfterEatingStrawberry()
+    {
+        MeadowBounds bounds = new MeadowBounds();
+        Rabbit rabbit = new Rabbit(new Position(400f, 360f), RabbitSex.Male, bounds, new Random(6), 1, 0);
+
         FeedRabbitOneStrawberry(rabbit);
-        Assert.Equal(3, rabbit.FoodEaten);
-        Assert.Equal(0f, rabbit.Hunger);
+        Assert.Equal(RabbitState.Resting, rabbit.State);
+        Position restPosition = rabbit.Position;
+
+        rabbit.Update(2.5f);
+        Assert.Equal(RabbitState.Resting, rabbit.State);
+        Assert.Equal(restPosition.X, rabbit.Position.X);
+        Assert.Equal(restPosition.Y, rabbit.Position.Y);
+
+        rabbit.Update(0.6f);
+        Assert.Equal(RabbitState.Wandering, rabbit.State);
     }
 
     [Fact]

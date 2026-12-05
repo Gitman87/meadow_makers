@@ -168,5 +168,9 @@ public class MeadowRenderer : IRenderable
         {
             Raylib.DrawCircleLines((int)x, (int)y, r + 3f, new Color(220, 50, 65, 220));
         }
+        else if (rabbit.SearchingFemale)
+        {
+            Raylib.DrawCircleLines((int)x, (int)y, r + 4f, new Color(80, 175, 255, 220));
+        }
     }
 }

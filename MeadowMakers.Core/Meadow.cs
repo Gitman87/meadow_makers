@@ -42,6 +42,9 @@ public class Meadow : IUpdatable
         }
     }
 
+    public int MaleRabbitCount => CountAliveRabbitsBySex(RabbitSex.Male);
+    public int FemaleRabbitCount => CountAliveRabbitsBySex(RabbitSex.Female);
+
     public Meadow(MeadowBounds? bounds = null, Random? random = null)
     {
         Bounds = bounds ?? new MeadowBounds();
@@ -299,5 +302,19 @@ public class Meadow : IUpdatable
         }
 
         return rabbits;
+    }
+
+    private int CountAliveRabbitsBySex(RabbitSex sex)
+    {
+        int count = 0;
+        for (int i = 0; i < animals.Count; i++)
+        {
+            if (animals[i] is Rabbit rabbit && rabbit.Alive && rabbit.Sex == sex)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 }

@@ -186,13 +186,13 @@ public class GameHud : IRenderable
 
     private void DrawPausedBanner()
     {
-        Rectangle banner = new Rectangle(windowWidth / 2f - 95f, 16f, 190f, 38f);
+        Rectangle banner = new Rectangle(windowWidth / 2f - 95f, 66f, 190f, 38f);
         Raylib.DrawRectangleRounded(banner, 0.3f, 8, new Color(25, 25, 25, 200));
         Raylib.DrawRectangleRoundedLinesEx(banner, 0.3f, 8, 2f, Color.Gold);
 
         string text = "PAUSED";
         int width = Raylib.MeasureText(text, 22);
-        Raylib.DrawText(text, (windowWidth - width) / 2, 24, 22, Color.Gold);
+        Raylib.DrawText(text, (windowWidth - width) / 2, 74, 22, Color.Gold);
     }
 
     private void DrawTopLeftControls(Vector2 mouse)
@@ -206,13 +206,14 @@ public class GameHud : IRenderable
 
     private void DrawTopRightControls(Vector2 mouse)
     {
-        // Rabbit counter
-        string counterText = $"Rabbits: {meadow.RabbitCount}/{Meadow.MaxRabbits}";
-        int textWidth = Raylib.MeasureText(counterText, 20);
-        Rectangle counterRect = new Rectangle(speedButtonRect.X - textWidth - 32f, 14f, textWidth + 22f, 40f);
+        // Rabbit population gauge (male, female, total)
+        string counterText = $"Male: {meadow.MaleRabbitCount}  Female: {meadow.FemaleRabbitCount}  Total: {meadow.RabbitCount}/{Meadow.MaxRabbits}";
+        int fontSize = 18;
+        int textWidth = Raylib.MeasureText(counterText, fontSize);
+        Rectangle counterRect = new Rectangle(speedButtonRect.X - textWidth - 30f, 14f, textWidth + 20f, 40f);
         Raylib.DrawRectangleRounded(counterRect, 0.3f, 8, new Color(25, 35, 25, 205));
         Raylib.DrawRectangleRoundedLinesEx(counterRect, 0.3f, 8, 2f, new Color(235, 235, 235, 220));
-        Raylib.DrawText(counterText, (int)counterRect.X + 11, (int)counterRect.Y + 10, 20, Color.White);
+        Raylib.DrawText(counterText, (int)counterRect.X + 10, (int)counterRect.Y + 11, fontSize, Color.White);
 
         // Speed multiplier button
         bool speedHovered = Raylib.CheckCollisionPointRec(mouse, speedButtonRect);

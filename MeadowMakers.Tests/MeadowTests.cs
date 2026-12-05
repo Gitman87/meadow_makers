@@ -13,6 +13,8 @@ public class MeadowTests
 
         Assert.Equal(GameState.Running, meadow.State);
         Assert.Equal(2, meadow.RabbitCount);
+        Assert.Equal(1, meadow.MaleRabbitCount);
+        Assert.Equal(1, meadow.FemaleRabbitCount);
         Assert.InRange(meadow.Strawberries.Count, 30, 90);
 
         int males = 0;
@@ -112,17 +114,48 @@ public class MeadowTests
         Assert.False(male.Mating);
         Assert.False(male.SexReady);
         Assert.Equal(2, male.FoodEaten);
+        Assert.Equal(RabbitState.Resting, male.State);
 
         Assert.False(female.Mating);
         Assert.False(female.SexReady);
         Assert.Equal(1, female.FoodEaten);
         Assert.Equal(RabbitState.Pregnant, female.State);
 
-        // Female waits 3 more seconds then gives birth
-        for (int i = 0; i < 31; i++)
+        // Male rests for 2 seconds after mating before resuming wandering
+        Position maleRestPos = male.Position;
+        for (int i = 0; i < 15; i++)
         {
             meadow.Update(0.1f);
         }
+
+        Assert.Equal(RabbitState.Resting, male.State);
+        Assert.Equal(maleRestPos.X, male.Position.X);
+        Assert.Equal(maleRestPos.Y, male.Position.Y);
+
+        // Female finishes remaining pregnancy time and gives birth, then rests 3 seconds
+        for (int i = 0; i < 16; i++)
+        {
+            meadow.Update(0.1f);
+        }
+
+        Assert.Equal(RabbitState.Resting, female.State);
+        Position femaleRestPos = female.Position;
+
+        for (int i = 0; i < 25; i++)
+        {
+            meadow.Update(0.1f);
+        }
+
+        Assert.Equal(RabbitState.Resting, female.State);
+        Assert.Equal(femaleRestPos.X, female.Position.X);
+        Assert.Equal(femaleRestPos.Y, female.Position.Y);
+
+        for (int i = 0; i < 6; i++)
+        {
+            meadow.Update(0.1f);
+        }
+
+        Assert.Equal(RabbitState.Wandering, female.State);
 
         int newborns = meadow.RabbitCount - 2;
         Assert.InRange(newborns, 1, 6);
