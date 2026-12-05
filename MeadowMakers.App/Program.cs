@@ -48,7 +48,7 @@ internal class Program
                 meadow.TogglePause();
             }
 
-            hud.HandleInput();
+            hud.HandleInput(deltaTime);
             meadow.Update(deltaTime);
 
             Raylib.BeginDrawing();

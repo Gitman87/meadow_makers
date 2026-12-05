@@ -6,6 +6,10 @@ namespace MeadowMakers.App;
 
 public class GameHud : IRenderable
 {
+    private const float StrawberryHoldRateMultiplier = 6f;
+    private const float StrawberryHoldInterval = Meadow.PassiveStrawberrySpawnInterval / StrawberryHoldRateMultiplier;
+    private const float StrawberryPressVisualDuration = StrawberryHoldInterval * 0.5f;
+
     private readonly Meadow meadow;
     private readonly int windowWidth;
     private readonly int windowHeight;
@@ -20,6 +24,10 @@ public class GameHud : IRenderable
     private readonly CircleButton strawberryButton;
     private readonly CircleButton foxPlaceholderButton;
     private readonly CircleButton shotgunPlaceholderButton;
+
+    private bool isStrawberryButtonHeld;
+    private float strawberryHoldTimer;
+    private float strawberryPressVisualTimer;
 
     public bool MusicEnabled { get; private set; }
     public bool SfxEnabled { get; private set; }
@@ -52,13 +60,15 @@ public class GameHud : IRenderable
         shotgunPlaceholderButton = new CircleButton(116f, windowHeight - 44f, 30f, enabled: false, tooltip: "Shotgun (Teammate)");
     }
 
-    public void HandleInput()
+    public void HandleInput(float deltaTime)
     {
         Vector2 mouse = Raylib.GetMousePosition();
         bool leftClicked = Raylib.IsMouseButtonPressed(MouseButton.Left);
+        bool leftDown = Raylib.IsMouseButtonDown(MouseButton.Left);
 
         if (meadow.State == GameState.NotStarted)
         {
+            ResetStrawberryHold();
             if (leftClicked && Raylib.CheckCollisionPointRec(mouse, startButtonRect))
             {
                 meadow.StartGame();
@@ -69,6 +79,7 @@ public class GameHud : IRenderable
 
         if (meadow.State == GameState.GameOver)
         {
+            ResetStrawberryHold();
             if (leftClicked && Raylib.CheckCollisionPointRec(mouse, restartButtonRect))
             {
                 meadow.StartGame();
@@ -95,8 +106,53 @@ public class GameHud : IRenderable
         }
         else if (strawberryButton.IsClicked(mouse, leftClicked))
         {
-            meadow.SpawnManualStrawberry();
+            if (meadow.SpawnManualStrawberry())
+            {
+                strawberryPressVisualTimer = StrawberryPressVisualDuration;
+            }
+
+            isStrawberryButtonHeld = true;
+            strawberryHoldTimer = 0f;
         }
+
+        UpdateStrawberryHold(mouse, leftDown, deltaTime);
+    }
+
+    private void UpdateStrawberryHold(Vector2 mouse, bool leftDown, float deltaTime)
+    {
+        if (strawberryPressVisualTimer > 0f)
+        {
+            strawberryPressVisualTimer = MathF.Max(0f, strawberryPressVisualTimer - deltaTime);
+        }
+
+        if (!isStrawberryButtonHeld)
+        {
+            return;
+        }
+
+        if (meadow.State != GameState.Running || !leftDown || !strawberryButton.IsHovered(mouse))
+        {
+            isStrawberryButtonHeld = false;
+            strawberryHoldTimer = 0f;
+            return;
+        }
+
+        strawberryHoldTimer += deltaTime;
+        while (strawberryHoldTimer >= StrawberryHoldInterval)
+        {
+            strawberryHoldTimer -= StrawberryHoldInterval;
+            if (meadow.SpawnManualStrawberry())
+            {
+                strawberryPressVisualTimer = StrawberryPressVisualDuration;
+            }
+        }
+    }
+
+    private void ResetStrawberryHold()
+    {
+        isStrawberryButtonHeld = false;
+        strawberryHoldTimer = 0f;
+        strawberryPressVisualTimer = 0f;
     }
 
     public void Draw()
@@ -251,6 +307,24 @@ public class GameHud : IRenderable
 
     private void DrawBottomRightStrawberryButton(Vector2 mouse)
     {
+        if (strawberryPressVisualTimer > 0f)
+        {
+            Vector2 pressedCenter = new Vector2(strawberryButton.Center.X, strawberryButton.Center.Y + 2f);
+            float pressedRadius = strawberryButton.Radius - 2f;
+
+            Raylib.DrawCircleV(pressedCenter, pressedRadius, new Color(25, 85, 40, 245));
+            Raylib.DrawCircleLines(
+                (int)pressedCenter.X,
+                (int)pressedCenter.Y,
+                pressedRadius,
+                new Color(200, 200, 200, 230));
+            DrawStrawberryIcon(pressedCenter);
+            return;
+        }
+
+        Vector2 shadowCenter = new Vector2(strawberryButton.Center.X, strawberryButton.Center.Y + 3f);
+        Raylib.DrawCircleV(shadowCenter, strawberryButton.Radius, new Color(0, 0, 0, 95));
+
         Color bg = new Color(45, 135, 70, 230);
         DrawCircleBase(strawberryButton, mouse, bg);
         DrawStrawberryIcon(strawberryButton.Center);
