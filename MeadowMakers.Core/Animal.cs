@@ -2,7 +2,7 @@ namespace MeadowMakers.Core;
 
 public abstract class Animal : Entity, IUpdatable
 {
-    public const float ActionFieldMultiplier = 3f;
+    public const float ActionFieldMultiplier = 5f;
 
     public bool Alive { get; protected set; }
     public float AngleDegrees { get; protected set; }

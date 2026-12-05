@@ -5,7 +5,7 @@ namespace MeadowMakers.Tests;
 public class RabbitTests
 {
     [Fact]
-    public void Rabbit_ActionFieldRadius_IsThreeTimesBodyRadius()
+    public void Rabbit_ActionFieldRadius_IsFiveTimesBodyRadius()
     {
         MeadowBounds bounds = new MeadowBounds();
         Random random = new Random(1);
@@ -14,9 +14,9 @@ public class RabbitTests
         Rabbit stage2 = new Rabbit(new Position(300f, 300f), RabbitSex.Male, bounds, random, 2, 1);
         Rabbit stage3 = new Rabbit(new Position(300f, 300f), RabbitSex.Male, bounds, random, 3, 2);
 
-        Assert.Equal(stage1.Radius * 3f, stage1.ActionFieldRadius);
-        Assert.Equal(stage2.Radius * 3f, stage2.ActionFieldRadius);
-        Assert.Equal(stage3.Radius * 3f, stage3.ActionFieldRadius);
+        Assert.Equal(stage1.Radius * 5f, stage1.ActionFieldRadius);
+        Assert.Equal(stage2.Radius * 5f, stage2.ActionFieldRadius);
+        Assert.Equal(stage3.Radius * 5f, stage3.ActionFieldRadius);
 
         Assert.Equal(Rabbit.Stage1Speed, stage1.Speed);
         Assert.Equal(Rabbit.Stage2Speed, stage2.Speed);

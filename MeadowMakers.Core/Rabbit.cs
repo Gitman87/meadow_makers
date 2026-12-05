@@ -3,7 +3,7 @@ namespace MeadowMakers.Core;
 public class Rabbit : Animal
 {
     public const int MaxFoodEaten = 3;
-    public const float MaxHungerSeconds = 120f;
+    public const float MaxHungerSeconds = 90f;
     public const float FemaleWaitSeconds = 10f;
     public const float MatingDurationSeconds = 3f;
     public const float PregnancyDurationSeconds = 3f;
