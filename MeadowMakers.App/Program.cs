@@ -14,18 +14,14 @@ internal class Program
         Raylib.InitWindow(WindowWidth, WindowHeight, WindowTitle);
         Raylib.SetTargetFPS(60);
 
-        string backgroundPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "assets",
-            "meadow_maker_bckg_960x720.png"
-        );
-
-        Texture2D background = Raylib.LoadTexture(backgroundPath);
-
         MeadowBounds bounds = new MeadowBounds(WindowWidth, WindowHeight, MeadowBounds.DefaultMargin);
         Meadow meadow = new Meadow(bounds);
-        MeadowRenderer meadowRenderer = new MeadowRenderer(meadow, background);
-        GameHud hud = new GameHud(meadow, WindowWidth, WindowHeight);
+
+        using AssetManager assets = new AssetManager();
+        using AudioManager audio = new AudioManager(meadow);
+
+        MeadowRenderer meadowRenderer = new MeadowRenderer(meadow, assets);
+        GameHud hud = new GameHud(meadow, assets, audio, WindowWidth, WindowHeight);
 
         // Polymorphic render order: meadow objects underneath, UI always on top
         List<IRenderable> renderLayers = new List<IRenderable>
@@ -43,13 +39,16 @@ internal class Program
                 meadowRenderer.ShowActionFields = !meadowRenderer.ShowActionFields;
             }
 
-            if (Raylib.IsKeyPressed(KeyboardKey.Space))
+            if (Raylib.IsKeyPressed(KeyboardKey.Space)
+                && (meadow.State == GameState.Running || meadow.State == GameState.Paused))
             {
+                audio.PlayButtonClick();
                 meadow.TogglePause();
             }
 
             hud.HandleInput(deltaTime);
             meadow.Update(deltaTime);
+            audio.Update(deltaTime);
 
             Raylib.BeginDrawing();
             Raylib.ClearBackground(Color.DarkGreen);
@@ -60,11 +59,6 @@ internal class Program
             }
 
             Raylib.EndDrawing();
-        }
-
-        if (background.Id != 0)
-        {
-            Raylib.UnloadTexture(background);
         }
 
         Raylib.CloseWindow();

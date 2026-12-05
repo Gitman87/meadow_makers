@@ -25,6 +25,11 @@ public class Meadow : IUpdatable
     public IReadOnlyList<Animal> Animals => animals;
     public IReadOnlyList<Strawberry> Strawberries => strawberries;
 
+    public event Action? MatingStarted;
+    public event Action? RabbitBorn;
+    public event Action? RabbitDied;
+    public event Action? GameOverReached;
+
     public int RabbitCount
     {
         get
@@ -90,6 +95,15 @@ public class Meadow : IUpdatable
         strawberrySpawnTimer = 0f;
         speedStepIndex = 0;
         State = GameState.Running;
+    }
+
+    public void StopGame()
+    {
+        animals.Clear();
+        strawberries.Clear();
+        strawberrySpawnTimer = 0f;
+        speedStepIndex = 0;
+        State = GameState.NotStarted;
     }
 
     public void TogglePause()
@@ -180,6 +194,7 @@ public class Meadow : IUpdatable
         if (RabbitCount == 0)
         {
             State = GameState.GameOver;
+            GameOverReached?.Invoke();
         }
     }
 
@@ -210,6 +225,11 @@ public class Meadow : IUpdatable
         for (int i = 0; i < animals.Count; i++)
         {
             animals[i].Update(deltaTime);
+
+            if (animals[i] is Rabbit rabbit && rabbit.ConsumeJustStartedMating())
+            {
+                MatingStarted?.Invoke();
+            }
         }
     }
 
@@ -237,6 +257,11 @@ public class Meadow : IUpdatable
         for (int i = 0; i < newRabbits.Count; i++)
         {
             animals.Add(newRabbits[i]);
+        }
+
+        if (newRabbits.Count > 0)
+        {
+            RabbitBorn?.Invoke();
         }
     }
 
@@ -285,7 +310,12 @@ public class Meadow : IUpdatable
         {
             if (!animals[i].Alive || !animals[i].IsActive)
             {
+                bool wasRabbit = animals[i] is Rabbit;
                 animals.RemoveAt(i);
+                if (wasRabbit)
+                {
+                    RabbitDied?.Invoke();
+                }
             }
         }
     }

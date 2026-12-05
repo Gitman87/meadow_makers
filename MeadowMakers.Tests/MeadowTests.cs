@@ -234,4 +234,64 @@ public class MeadowTests
 
         Assert.Equal(Meadow.MaxRabbits, meadow.RabbitCount);
     }
+
+    [Fact]
+    public void MeadowEvents_FireForMatingBirthDeathAndGameOver()
+    {
+        MeadowBounds bounds = new MeadowBounds();
+        Random random = new Random(40);
+        Meadow meadow = new Meadow(bounds, random);
+        meadow.StartEmpty();
+
+        int matingEvents = 0;
+        int birthEvents = 0;
+        int deathEvents = 0;
+        int gameOverEvents = 0;
+
+        meadow.MatingStarted += () => matingEvents++;
+        meadow.RabbitBorn += () => birthEvents++;
+        meadow.RabbitDied += () => deathEvents++;
+        meadow.GameOverReached += () => gameOverEvents++;
+
+        Rabbit female = new Rabbit(new Position(400f, 360f), RabbitSex.Female, bounds, random, 3, 3);
+        Rabbit male = new Rabbit(new Position(410f, 360f), RabbitSex.Male, bounds, random, 3, 3);
+        meadow.AddAnimal(female);
+        meadow.AddAnimal(male);
+
+        meadow.Update(0.1f);
+        Assert.Equal(1, matingEvents);
+
+        for (int i = 0; i < 65; i++)
+        {
+            meadow.Update(0.1f);
+        }
+
+        Assert.Equal(1, birthEvents);
+
+        int totalBeforeKill = meadow.RabbitCount;
+        for (int i = 0; i < meadow.Animals.Count; i++)
+        {
+            meadow.Animals[i].Kill();
+        }
+
+        meadow.Update(0.1f);
+        Assert.Equal(totalBeforeKill, deathEvents);
+        Assert.Equal(1, gameOverEvents);
+    }
+
+    [Fact]
+    public void StopGame_ClearsMeadowAndReturnsToNotStarted()
+    {
+        Meadow meadow = new Meadow(new MeadowBounds(), new Random(50));
+        meadow.StartGame();
+        meadow.CycleTimeScale();
+
+        meadow.StopGame();
+
+        Assert.Equal(GameState.NotStarted, meadow.State);
+        Assert.Equal(0, meadow.RabbitCount);
+        Assert.Empty(meadow.Animals);
+        Assert.Empty(meadow.Strawberries);
+        Assert.Equal(1.0f, meadow.TimeScale, precision: 2);
+    }
 }

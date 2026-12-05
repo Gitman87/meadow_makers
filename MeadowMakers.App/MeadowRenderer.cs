@@ -6,23 +6,26 @@ namespace MeadowMakers.App;
 
 public class MeadowRenderer : IRenderable
 {
+    private const float StrawberryDrawHeight = 24f;
+    private const float RabbitHeightPerRadius = 3.0f;
+
     private readonly Meadow meadow;
-    private readonly Texture2D background;
+    private readonly AssetManager assets;
 
     public bool ShowActionFields { get; set; }
 
-    public MeadowRenderer(Meadow meadow, Texture2D background)
+    public MeadowRenderer(Meadow meadow, AssetManager assets)
     {
         this.meadow = meadow;
-        this.background = background;
+        this.assets = assets;
         ShowActionFields = false;
     }
 
     public void Draw()
     {
-        if (background.Id != 0)
+        if (assets.Background.Id != 0)
         {
-            Raylib.DrawTexture(background, 0, 0, Color.White);
+            Raylib.DrawTexture(assets.Background, 0, 0, Color.White);
         }
 
         if (meadow.State == GameState.NotStarted)
@@ -37,6 +40,8 @@ public class MeadowRenderer : IRenderable
     private void DrawStrawberries()
     {
         IReadOnlyList<Strawberry> strawberries = meadow.Strawberries;
+        Texture2D berryTex = assets.Strawberry;
+
         for (int i = 0; i < strawberries.Count; i++)
         {
             Strawberry strawberry = strawberries[i];
@@ -47,26 +52,26 @@ public class MeadowRenderer : IRenderable
 
             float x = strawberry.Position.X;
             float y = strawberry.Position.Y;
-            float r = strawberry.Radius;
 
             if (strawberry.BeingEaten)
             {
                 float progress = strawberry.EatProgress / Strawberry.EatDurationSeconds;
-                float ringRadius = r + 4f - progress * 3f;
+                float ringRadius = strawberry.Radius + 6f - progress * 4f;
                 Raylib.DrawCircleLines((int)x, (int)y, ringRadius, Color.Gold);
             }
 
-            Color berryColor = strawberry.BeingEaten
-                ? new Color(210, 60, 75, 220)
-                : new Color(225, 35, 55, 255);
-
-            Raylib.DrawCircle((int)x, (int)y, r, berryColor);
-            Raylib.DrawCircleLines((int)x, (int)y, r, new Color(130, 15, 25, 255));
-
-            Vector2 leafTop = new Vector2(x, y - r - 3f);
-            Vector2 leafLeft = new Vector2(x - 4f, y - r + 2f);
-            Vector2 leafRight = new Vector2(x + 4f, y - r + 2f);
-            Raylib.DrawTriangle(leafTop, leafLeft, leafRight, new Color(45, 160, 55, 255));
+            if (berryTex.Id != 0)
+            {
+                float aspect = berryTex.Width / (float)berryTex.Height;
+                float height = StrawberryDrawHeight;
+                float width = height * aspect;
+                Color tint = strawberry.BeingEaten ? new Color(255, 230, 230, 215) : Color.White;
+                DrawCenteredSprite(berryTex, x, y, width, height, flipHorizontal: false, tint);
+            }
+            else
+            {
+                Raylib.DrawCircle((int)x, (int)y, strawberry.Radius, Color.Red);
+            }
         }
     }
 
@@ -97,80 +102,75 @@ public class MeadowRenderer : IRenderable
         }
     }
 
-    private static void DrawRabbit(Rabbit rabbit)
+    private void DrawRabbit(Rabbit rabbit)
     {
-        float x = rabbit.Position.X;
-        float y = rabbit.Position.Y;
-        float r = rabbit.Radius;
+        Texture2D sprite = GetRabbitTexture(rabbit);
 
-        float radians = rabbit.AngleDegrees * (MathF.PI / 180f);
-        float fx = MathF.Sin(radians);
-        float fy = -MathF.Cos(radians);
-        float rx = MathF.Cos(radians);
-        float ry = MathF.Sin(radians);
-
-        Color bodyColor = rabbit.Sex == RabbitSex.Male
-            ? new Color(205, 226, 248, 255)
-            : new Color(252, 220, 232, 255);
-
-        Color outlineColor = rabbit.Sex == RabbitSex.Male
-            ? new Color(50, 95, 150, 255)
-            : new Color(165, 65, 105, 255);
-
-        DrawRabbitStateRing(rabbit, x, y, r);
-
-        // Two ears positioned behind the center to reinforce orientation
-        Vector2 leftEar = new Vector2(x - fx * (r * 0.45f) - rx * (r * 0.45f), y - fy * (r * 0.45f) - ry * (r * 0.45f));
-        Vector2 rightEar = new Vector2(x - fx * (r * 0.45f) + rx * (r * 0.45f), y - fy * (r * 0.45f) + ry * (r * 0.45f));
-        float earRadius = r * 0.34f;
-        Raylib.DrawCircleV(leftEar, earRadius, bodyColor);
-        Raylib.DrawCircleLines((int)leftEar.X, (int)leftEar.Y, earRadius, outlineColor);
-        Raylib.DrawCircleV(rightEar, earRadius, bodyColor);
-        Raylib.DrawCircleLines((int)rightEar.X, (int)rightEar.Y, earRadius, outlineColor);
-
-        if (rabbit.State == RabbitState.WaitingForMate)
+        if (sprite.Id == 0)
         {
-            // Flattened oval posture for waiting female
-            Raylib.DrawEllipse((int)x, (int)y, r * 1.15f, r * 0.8f, bodyColor);
-            Raylib.DrawEllipseLines((int)x, (int)y, r * 1.15f, r * 0.8f, outlineColor);
-        }
-        else
-        {
-            Raylib.DrawCircle((int)x, (int)y, r, bodyColor);
-            Raylib.DrawCircleLines((int)x, (int)y, r, outlineColor);
+            Raylib.DrawCircle((int)rabbit.Position.X, (int)rabbit.Position.Y, rabbit.Radius, Color.White);
+            return;
         }
 
-        // Directional pointer triangle showing exact facing direction
-        Vector2 noseTip = new Vector2(x + fx * (r * 1.45f), y + fy * (r * 1.45f));
-        Vector2 baseLeft = new Vector2(x + fx * (r * 0.55f) - rx * (r * 0.45f), y + fy * (r * 0.55f) - ry * (r * 0.45f));
-        Vector2 baseRight = new Vector2(x + fx * (r * 0.55f) + rx * (r * 0.45f), y + fy * (r * 0.55f) + ry * (r * 0.45f));
+        float targetHeight = rabbit.Radius * RabbitHeightPerRadius;
+        float aspect = sprite.Width / (float)sprite.Height;
+        float targetWidth = targetHeight * aspect;
 
-        Raylib.DrawTriangle(noseTip, baseLeft, baseRight, outlineColor);
-        Raylib.DrawCircleV(noseTip, MathF.Max(2f, r * 0.16f), Color.Black);
+        // Sprites face right by default: 0..180 deg = right, >180 deg = flipped left
+        bool faceLeft = rabbit.AngleDegrees > 180f;
+
+        DrawCenteredSprite(
+            sprite,
+            rabbit.Position.X,
+            rabbit.Position.Y,
+            targetWidth,
+            targetHeight,
+            faceLeft,
+            Color.White);
     }
 
-    private static void DrawRabbitStateRing(Rabbit rabbit, float x, float y, float r)
+    private Texture2D GetRabbitTexture(Rabbit rabbit)
     {
-        if (rabbit.State == RabbitState.WaitingForMate)
+        if (rabbit.Sex == RabbitSex.Male)
         {
-            Raylib.DrawCircleLines((int)x, (int)y, r + 5f, new Color(255, 90, 175, 255));
+            return rabbit.State switch
+            {
+                RabbitState.Mating => assets.MaleMating,
+                RabbitState.Resting => assets.MaleLay,
+                RabbitState.Eating => assets.MaleSit,
+                _ => assets.MaleMove
+            };
         }
-        else if (rabbit.Mating)
+
+        return rabbit.State switch
         {
-            Raylib.DrawCircleLines((int)x, (int)y, r + 5f, Color.Gold);
-            Raylib.DrawCircleLines((int)x, (int)y, r + 7f, new Color(255, 105, 180, 220));
-        }
-        else if (rabbit.State == RabbitState.Pregnant)
-        {
-            Raylib.DrawCircleLines((int)x, (int)y, r + 5f, new Color(255, 180, 60, 255));
-        }
-        else if (rabbit.State == RabbitState.Eating)
-        {
-            Raylib.DrawCircleLines((int)x, (int)y, r + 3f, new Color(220, 50, 65, 220));
-        }
-        else if (rabbit.SearchingFemale)
-        {
-            Raylib.DrawCircleLines((int)x, (int)y, r + 4f, new Color(80, 175, 255, 220));
-        }
+            RabbitState.Mating => assets.FemaleMating,
+            RabbitState.WaitingForMate => assets.FemaleLay,
+            RabbitState.Resting => assets.FemaleSit,
+            RabbitState.Eating => assets.FemaleSit,
+            RabbitState.Pregnant => assets.FemaleSit,
+            _ => assets.FemaleMove
+        };
+    }
+
+    private static void DrawCenteredSprite(
+        Texture2D texture,
+        float x,
+        float y,
+        float width,
+        float height,
+        bool flipHorizontal,
+        Color tint)
+    {
+        Rectangle source = new Rectangle(
+            0f,
+            0f,
+            flipHorizontal ? -texture.Width : texture.Width,
+            texture.Height);
+
+        Rectangle dest = new Rectangle(x, y, width, height);
+        Vector2 origin = new Vector2(width / 2f, height / 2f);
+
+        Raylib.DrawTexturePro(texture, source, dest, origin, 0f, tint);
     }
 }

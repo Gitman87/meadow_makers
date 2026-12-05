@@ -11,6 +11,8 @@ public class GameHud : IRenderable
     private const float StrawberryPressVisualDuration = StrawberryHoldInterval * 0.5f;
 
     private readonly Meadow meadow;
+    private readonly AssetManager assets;
+    private readonly AudioManager audio;
     private readonly int windowWidth;
     private readonly int windowHeight;
 
@@ -18,9 +20,9 @@ public class GameHud : IRenderable
     private readonly Rectangle restartButtonRect;
     private readonly Rectangle speedButtonRect;
 
-    private readonly CircleButton musicButton;
-    private readonly CircleButton sfxButton;
+    private readonly CircleButton audioButton;
     private readonly CircleButton pauseButton;
+    private readonly CircleButton stopButton;
     private readonly CircleButton strawberryButton;
     private readonly CircleButton foxPlaceholderButton;
     private readonly CircleButton shotgunPlaceholderButton;
@@ -29,35 +31,36 @@ public class GameHud : IRenderable
     private float strawberryHoldTimer;
     private float strawberryPressVisualTimer;
 
-    public bool MusicEnabled { get; private set; }
-    public bool SfxEnabled { get; private set; }
-
-    public GameHud(Meadow meadow, int windowWidth, int windowHeight)
+    public GameHud(
+        Meadow meadow,
+        AssetManager assets,
+        AudioManager audio,
+        int windowWidth,
+        int windowHeight)
     {
         this.meadow = meadow;
+        this.assets = assets;
+        this.audio = audio;
         this.windowWidth = windowWidth;
         this.windowHeight = windowHeight;
-
-        MusicEnabled = true;
-        SfxEnabled = true;
 
         startButtonRect = new Rectangle(windowWidth / 2f - 100f, windowHeight / 2f - 28f, 200f, 56f);
         restartButtonRect = new Rectangle(windowWidth / 2f - 110f, windowHeight / 2f + 24f, 220f, 52f);
 
-        // Top-left audio toggles
-        musicButton = new CircleButton(34f, 34f, 22f, enabled: true, tooltip: "Toggle Music");
-        sfxButton = new CircleButton(86f, 34f, 22f, enabled: true, tooltip: "Toggle SFX");
+        // Top-left single audio toggle (controls both music and SFX)
+        audioButton = new CircleButton(38f, 38f, 24f, enabled: true, tooltip: "Toggle Audio");
 
         // Top-right controls
-        pauseButton = new CircleButton(windowWidth - 34f, 34f, 22f, enabled: true, tooltip: "Pause / Resume");
-        speedButtonRect = new Rectangle(windowWidth - 134f, 14f, 68f, 40f);
+        stopButton = new CircleButton(windowWidth - 34f, 34f, 22f, enabled: true, tooltip: "Stop / Restart");
+        pauseButton = new CircleButton(windowWidth - 84f, 34f, 22f, enabled: true, tooltip: "Pause / Resume");
+        speedButtonRect = new Rectangle(windowWidth - 182f, 14f, 68f, 40f);
 
         // Bottom-right strawberry spawner
-        strawberryButton = new CircleButton(windowWidth - 44f, windowHeight - 44f, 30f, enabled: true, tooltip: "Spawn Strawberry");
+        strawberryButton = new CircleButton(windowWidth - 48f, windowHeight - 48f, 34f, enabled: true, tooltip: "Spawn Strawberry");
 
         // Bottom-left reserved placeholders for teammates (Fox and Double-Barreled Shotgun)
-        foxPlaceholderButton = new CircleButton(44f, windowHeight - 44f, 30f, enabled: false, tooltip: "Fox (Teammate)");
-        shotgunPlaceholderButton = new CircleButton(116f, windowHeight - 44f, 30f, enabled: false, tooltip: "Shotgun (Teammate)");
+        foxPlaceholderButton = new CircleButton(48f, windowHeight - 48f, 34f, enabled: false, tooltip: "Fox (Teammate)");
+        shotgunPlaceholderButton = new CircleButton(126f, windowHeight - 48f, 34f, enabled: false, tooltip: "Shotgun (Teammate)");
     }
 
     public void HandleInput(float deltaTime)
@@ -66,11 +69,18 @@ public class GameHud : IRenderable
         bool leftClicked = Raylib.IsMouseButtonPressed(MouseButton.Left);
         bool leftDown = Raylib.IsMouseButtonDown(MouseButton.Left);
 
+        if (audioButton.IsClicked(mouse, leftClicked))
+        {
+            audio.ToggleSound();
+            return;
+        }
+
         if (meadow.State == GameState.NotStarted)
         {
             ResetStrawberryHold();
             if (leftClicked && Raylib.CheckCollisionPointRec(mouse, startButtonRect))
             {
+                audio.PlayButtonClick();
                 meadow.StartGame();
             }
 
@@ -82,37 +92,48 @@ public class GameHud : IRenderable
             ResetStrawberryHold();
             if (leftClicked && Raylib.CheckCollisionPointRec(mouse, restartButtonRect))
             {
+                audio.PlayButtonClick();
                 meadow.StartGame();
             }
 
             return;
         }
 
-        if (musicButton.IsClicked(mouse, leftClicked))
+        if (stopButton.IsClicked(mouse, leftClicked))
         {
-            MusicEnabled = !MusicEnabled;
+            ResetStrawberryHold();
+            audio.PlayButtonClick();
+            meadow.StopGame();
+            return;
         }
-        else if (sfxButton.IsClicked(mouse, leftClicked))
+
+        if (pauseButton.IsClicked(mouse, leftClicked))
         {
-            SfxEnabled = !SfxEnabled;
-        }
-        else if (pauseButton.IsClicked(mouse, leftClicked))
-        {
+            audio.PlayButtonClick();
             meadow.TogglePause();
         }
         else if (leftClicked && Raylib.CheckCollisionPointRec(mouse, speedButtonRect))
         {
+            audio.PlayTimeSpeedButton();
             meadow.CycleTimeScale();
+        }
+        else if (leftClicked && (foxPlaceholderButton.IsHovered(mouse) || shotgunPlaceholderButton.IsHovered(mouse)))
+        {
+            audio.PlayInactiveButton();
         }
         else if (strawberryButton.IsClicked(mouse, leftClicked))
         {
             if (meadow.SpawnManualStrawberry())
             {
                 strawberryPressVisualTimer = StrawberryPressVisualDuration;
+                audio.PlayStrawberryButton();
+                isStrawberryButtonHeld = true;
+                strawberryHoldTimer = 0f;
             }
-
-            isStrawberryButtonHeld = true;
-            strawberryHoldTimer = 0f;
+            else
+            {
+                audio.PlayInactiveButton();
+            }
         }
 
         UpdateStrawberryHold(mouse, leftDown, deltaTime);
@@ -144,6 +165,13 @@ public class GameHud : IRenderable
             if (meadow.SpawnManualStrawberry())
             {
                 strawberryPressVisualTimer = StrawberryPressVisualDuration;
+                audio.PlayStrawberryButton();
+            }
+            else
+            {
+                isStrawberryButtonHeld = false;
+                strawberryHoldTimer = 0f;
+                break;
             }
         }
     }
@@ -162,12 +190,13 @@ public class GameHud : IRenderable
         if (meadow.State == GameState.NotStarted)
         {
             DrawStartOverlay(mouse);
+            DrawTopLeftAudioButton(mouse);
             return;
         }
 
-        DrawTopLeftControls(mouse);
+        DrawTopLeftAudioButton(mouse);
         DrawTopRightControls(mouse);
-        DrawBottomLeftPlaceholders(mouse);
+        DrawBottomLeftPlaceholders();
         DrawBottomRightStrawberryButton(mouse);
 
         if (meadow.State == GameState.Paused)
@@ -251,13 +280,19 @@ public class GameHud : IRenderable
         Raylib.DrawText(text, (windowWidth - width) / 2, 74, 22, Color.Gold);
     }
 
-    private void DrawTopLeftControls(Vector2 mouse)
+    private void DrawTopLeftAudioButton(Vector2 mouse)
     {
-        DrawCircleBase(musicButton, mouse, MusicEnabled ? new Color(45, 130, 80, 220) : new Color(90, 90, 90, 200));
-        DrawMusicIcon(musicButton.Center, MusicEnabled);
+        Texture2D icon = audio.SoundEnabled ? assets.Bell : assets.BellOff;
+        if (icon.Id != 0)
+        {
+            bool hovered = audioButton.IsHovered(mouse);
+            float maxSize = hovered ? 48f : 44f;
+            DrawCenteredTextureFit(icon, audioButton.Center, maxSize, Color.White);
+            return;
+        }
 
-        DrawCircleBase(sfxButton, mouse, SfxEnabled ? new Color(45, 130, 80, 220) : new Color(90, 90, 90, 200));
-        DrawSfxIcon(sfxButton.Center, SfxEnabled);
+        Color bg = audio.SoundEnabled ? new Color(45, 130, 80, 220) : new Color(90, 90, 90, 200);
+        DrawCircleBase(audioButton, mouse, bg);
     }
 
     private void DrawTopRightControls(Vector2 mouse)
@@ -292,42 +327,77 @@ public class GameHud : IRenderable
             : new Color(45, 110, 75, 220);
         DrawCircleBase(pauseButton, mouse, pauseBg);
         DrawPauseIcon(pauseButton.Center, meadow.State == GameState.Paused);
+
+        // Stop / Restart button (returns to Start screen)
+        DrawCircleBase(stopButton, mouse, new Color(175, 55, 55, 225));
+        DrawStopIcon(stopButton.Center);
     }
 
-    private void DrawBottomLeftPlaceholders(Vector2 mouse)
+    private void DrawBottomLeftPlaceholders()
     {
-        Color placeholderBg = new Color(75, 75, 75, 170);
+        float buttonDiameter = foxPlaceholderButton.Radius * 2f;
 
-        DrawCircleBase(foxPlaceholderButton, mouse, placeholderBg);
-        DrawFoxIcon(foxPlaceholderButton.Center);
+        if (assets.FoxButtonInactive.Id != 0)
+        {
+            DrawCenteredTextureFit(assets.FoxButtonInactive, foxPlaceholderButton.Center, buttonDiameter, Color.White);
+        }
+        else
+        {
+            Raylib.DrawCircleV(foxPlaceholderButton.Center, foxPlaceholderButton.Radius, new Color(75, 75, 75, 170));
+        }
 
-        DrawCircleBase(shotgunPlaceholderButton, mouse, placeholderBg);
-        DrawShotgunIcon(shotgunPlaceholderButton.Center);
+        if (assets.ShotgunButtonInactive.Id != 0)
+        {
+            DrawCenteredTextureFit(assets.ShotgunButtonInactive, shotgunPlaceholderButton.Center, buttonDiameter, Color.White);
+        }
+        else
+        {
+            Raylib.DrawCircleV(shotgunPlaceholderButton.Center, shotgunPlaceholderButton.Radius, new Color(75, 75, 75, 170));
+        }
     }
 
     private void DrawBottomRightStrawberryButton(Vector2 mouse)
     {
-        if (strawberryPressVisualTimer > 0f)
-        {
-            Vector2 pressedCenter = new Vector2(strawberryButton.Center.X, strawberryButton.Center.Y + 2f);
-            float pressedRadius = strawberryButton.Radius - 2f;
+        bool atLimit = meadow.Strawberries.Count >= Meadow.MaxStrawberries;
+        bool showPressedOrInactive = strawberryPressVisualTimer > 0f || atLimit;
 
-            Raylib.DrawCircleV(pressedCenter, pressedRadius, new Color(25, 85, 40, 245));
-            Raylib.DrawCircleLines(
-                (int)pressedCenter.X,
-                (int)pressedCenter.Y,
-                pressedRadius,
-                new Color(200, 200, 200, 230));
-            DrawStrawberryIcon(pressedCenter);
+        Texture2D buttonTex = showPressedOrInactive
+            ? assets.StrawberryButtonPressed
+            : assets.StrawberryButton;
+
+        if (buttonTex.Id != 0)
+        {
+            float diameter = strawberryButton.Radius * 2f;
+            Vector2 center = strawberryButton.Center;
+
+            if (strawberryPressVisualTimer > 0f)
+            {
+                center = new Vector2(center.X, center.Y + 1.5f);
+            }
+
+            Color tint = !showPressedOrInactive && strawberryButton.IsHovered(mouse)
+                ? new Color(255, 255, 255, 255)
+                : new Color(242, 242, 242, 255);
+
+            DrawCenteredTextureFit(buttonTex, center, diameter, tint);
             return;
         }
 
-        Vector2 shadowCenter = new Vector2(strawberryButton.Center.X, strawberryButton.Center.Y + 3f);
-        Raylib.DrawCircleV(shadowCenter, strawberryButton.Radius, new Color(0, 0, 0, 95));
-
-        Color bg = new Color(45, 135, 70, 230);
+        Color bg = showPressedOrInactive ? new Color(25, 85, 40, 245) : new Color(45, 135, 70, 230);
         DrawCircleBase(strawberryButton, mouse, bg);
-        DrawStrawberryIcon(strawberryButton.Center);
+    }
+
+    private static void DrawCenteredTextureFit(Texture2D texture, Vector2 center, float maxSize, Color tint)
+    {
+        float scale = MathF.Min(maxSize / texture.Width, maxSize / texture.Height);
+        float width = texture.Width * scale;
+        float height = texture.Height * scale;
+
+        Rectangle source = new Rectangle(0f, 0f, texture.Width, texture.Height);
+        Rectangle dest = new Rectangle(center.X, center.Y, width, height);
+        Vector2 origin = new Vector2(width / 2f, height / 2f);
+
+        Raylib.DrawTexturePro(texture, source, dest, origin, 0f, tint);
     }
 
     private static void DrawCircleBase(CircleButton button, Vector2 mouse, Color baseColor)
@@ -350,48 +420,6 @@ public class GameHud : IRenderable
         Raylib.DrawCircleLines((int)button.Center.X, (int)button.Center.Y, button.Radius, border);
     }
 
-    private static void DrawMusicIcon(Vector2 center, bool enabled)
-    {
-        int cx = (int)center.X;
-        int cy = (int)center.Y;
-        Raylib.DrawCircle(cx - 4, cy + 6, 4f, Color.White);
-        Raylib.DrawRectangle(cx - 1, cy - 8, 3, 14, Color.White);
-        Raylib.DrawRectangle(cx - 1, cy - 8, 9, 3, Color.White);
-
-        if (!enabled)
-        {
-            Raylib.DrawLineEx(new Vector2(cx - 12, cy - 12), new Vector2(cx + 12, cy + 12), 2.5f, Color.Red);
-        }
-    }
-
-    private static void DrawSfxIcon(Vector2 center, bool enabled)
-    {
-        int cx = (int)center.X;
-        int cy = (int)center.Y;
-        Raylib.DrawRectangle(cx - 10, cy - 4, 6, 8, Color.White);
-        Raylib.DrawTriangle(
-            new Vector2(cx - 5, cy - 4),
-            new Vector2(cx - 5, cy + 4),
-            new Vector2(cx + 3, cy + 9),
-            Color.White);
-        Raylib.DrawTriangle(
-            new Vector2(cx - 5, cy - 4),
-            new Vector2(cx + 3, cy + 9),
-            new Vector2(cx + 3, cy - 9),
-            Color.White);
-
-        if (enabled)
-        {
-            Raylib.DrawLineEx(new Vector2(cx + 6, cy - 4), new Vector2(cx + 10, cy - 7), 2f, Color.White);
-            Raylib.DrawLineEx(new Vector2(cx + 6, cy), new Vector2(cx + 11, cy), 2f, Color.White);
-            Raylib.DrawLineEx(new Vector2(cx + 6, cy + 4), new Vector2(cx + 10, cy + 7), 2f, Color.White);
-        }
-        else
-        {
-            Raylib.DrawLineEx(new Vector2(cx - 12, cy - 12), new Vector2(cx + 12, cy + 12), 2.5f, Color.Red);
-        }
-    }
-
     private static void DrawPauseIcon(Vector2 center, bool isPaused)
     {
         int cx = (int)center.X;
@@ -412,53 +440,10 @@ public class GameHud : IRenderable
         }
     }
 
-    private static void DrawStrawberryIcon(Vector2 center)
+    private static void DrawStopIcon(Vector2 center)
     {
-        float cx = center.X;
-        float cy = center.Y + 3f;
-
-        Raylib.DrawCircle((int)cx, (int)cy, 12f, new Color(230, 35, 55, 255));
-        Raylib.DrawCircleLines((int)cx, (int)cy, 12f, new Color(130, 15, 25, 255));
-
-        Raylib.DrawTriangle(
-            new Vector2(cx, cy - 17f),
-            new Vector2(cx - 8f, cy - 8f),
-            new Vector2(cx + 8f, cy - 8f),
-            new Color(70, 200, 80, 255));
-    }
-
-    private static void DrawFoxIcon(Vector2 center)
-    {
-        float cx = center.X;
-        float cy = center.Y + 2f;
-        Color foxOrange = new Color(215, 120, 50, 200);
-
-        Raylib.DrawTriangle(
-            new Vector2(cx - 13f, cy - 4f),
-            new Vector2(cx - 2f, cy - 8f),
-            new Vector2(cx - 11f, cy - 16f),
-            foxOrange);
-        Raylib.DrawTriangle(
-            new Vector2(cx + 13f, cy - 4f),
-            new Vector2(cx + 11f, cy - 16f),
-            new Vector2(cx + 2f, cy - 8f),
-            foxOrange);
-        Raylib.DrawTriangle(
-            new Vector2(cx, cy + 12f),
-            new Vector2(cx + 13f, cy - 5f),
-            new Vector2(cx - 13f, cy - 5f),
-            foxOrange);
-    }
-
-    private static void DrawShotgunIcon(Vector2 center)
-    {
-        float cx = center.X;
-        float cy = center.Y;
-        Color metal = new Color(210, 210, 215, 200);
-        Color wood = new Color(165, 110, 65, 200);
-
-        Raylib.DrawLineEx(new Vector2(cx - 14f, cy + 8f), new Vector2(cx - 4f, cy + 2f), 5f, wood);
-        Raylib.DrawLineEx(new Vector2(cx - 5f, cy + 1f), new Vector2(cx + 14f, cy - 10f), 3f, metal);
-        Raylib.DrawLineEx(new Vector2(cx - 3f, cy + 4f), new Vector2(cx + 16f, cy - 7f), 3f, metal);
+        int cx = (int)center.X;
+        int cy = (int)center.Y;
+        Raylib.DrawRectangle(cx - 7, cy - 7, 14, 14, Color.White);
     }
 }

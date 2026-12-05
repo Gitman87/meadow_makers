@@ -30,6 +30,7 @@ public class Rabbit : Animal
     private Strawberry? targetStrawberry;
     private Rabbit? targetMate;
     private Rabbit? matePartner;
+    private bool justStartedMating;
 
     public RabbitSex Sex { get; }
     public int Stage { get; private set; }
@@ -262,6 +263,17 @@ public class Rabbit : Animal
         }
     }
 
+    public bool ConsumeJustStartedMating()
+    {
+        if (!justStartedMating)
+        {
+            return false;
+        }
+
+        justStartedMating = false;
+        return true;
+    }
+
     public void FinishGivingBirth()
     {
         ReadyToGiveBirth = false;
@@ -475,6 +487,7 @@ public class Rabbit : Animal
                 Rabbit female = targetMate;
                 BeginMatingWith(female);
                 female.BeginMatingWith(this);
+                justStartedMating = true;
             }
             else
             {
