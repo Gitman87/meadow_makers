@@ -19,6 +19,8 @@ public class GameHud : IRenderable
     private readonly Rectangle startButtonRect;
     private readonly Rectangle restartButtonRect;
     private readonly Rectangle speedButtonRect;
+    private readonly Rectangle confirmYesRect;
+    private readonly Rectangle confirmNoRect;
 
     private readonly CircleButton audioButton;
     private readonly CircleButton pauseButton;
@@ -30,6 +32,9 @@ public class GameHud : IRenderable
     private bool isStrawberryButtonHeld;
     private float strawberryHoldTimer;
     private float strawberryPressVisualTimer;
+    private bool wasPausedBeforeStopConfirm;
+
+    public bool IsStopConfirmOpen { get; private set; }
 
     public GameHud(
         Meadow meadow,
@@ -46,6 +51,8 @@ public class GameHud : IRenderable
 
         startButtonRect = new Rectangle(windowWidth / 2f - 100f, windowHeight / 2f - 28f, 200f, 56f);
         restartButtonRect = new Rectangle(windowWidth / 2f - 110f, windowHeight / 2f + 24f, 220f, 52f);
+        confirmYesRect = new Rectangle(windowWidth / 2f - 130f, windowHeight / 2f + 22f, 115f, 46f);
+        confirmNoRect = new Rectangle(windowWidth / 2f + 15f, windowHeight / 2f + 22f, 115f, 46f);
 
         // Top-left single audio toggle (controls both music and SFX)
         audioButton = new CircleButton(38f, 38f, 24f, enabled: true, tooltip: "Toggle Audio");
@@ -89,6 +96,7 @@ public class GameHud : IRenderable
 
         if (meadow.State == GameState.GameOver)
         {
+            IsStopConfirmOpen = false;
             ResetStrawberryHold();
             if (leftClicked && Raylib.CheckCollisionPointRec(mouse, restartButtonRect))
             {
@@ -99,11 +107,38 @@ public class GameHud : IRenderable
             return;
         }
 
+        if (IsStopConfirmOpen)
+        {
+            if (leftClicked && Raylib.CheckCollisionPointRec(mouse, confirmYesRect))
+            {
+                IsStopConfirmOpen = false;
+                audio.PlayButtonClick();
+                meadow.StopGame();
+            }
+            else if (leftClicked && Raylib.CheckCollisionPointRec(mouse, confirmNoRect))
+            {
+                IsStopConfirmOpen = false;
+                audio.PlayButtonClick();
+                if (!wasPausedBeforeStopConfirm && meadow.State == GameState.Paused)
+                {
+                    meadow.TogglePause();
+                }
+            }
+
+            return;
+        }
+
         if (stopButton.IsClicked(mouse, leftClicked))
         {
             ResetStrawberryHold();
             audio.PlayButtonClick();
-            meadow.StopGame();
+            wasPausedBeforeStopConfirm = meadow.State == GameState.Paused;
+            if (meadow.State == GameState.Running)
+            {
+                meadow.TogglePause();
+            }
+
+            IsStopConfirmOpen = true;
             return;
         }
 
@@ -199,7 +234,11 @@ public class GameHud : IRenderable
         DrawBottomLeftPlaceholders();
         DrawBottomRightStrawberryButton(mouse);
 
-        if (meadow.State == GameState.Paused)
+        if (IsStopConfirmOpen)
+        {
+            DrawStopConfirmOverlay(mouse);
+        }
+        else if (meadow.State == GameState.Paused)
         {
             DrawPausedBanner();
         }
@@ -207,6 +246,51 @@ public class GameHud : IRenderable
         {
             DrawGameOverOverlay(mouse);
         }
+    }
+
+    private void DrawStopConfirmOverlay(Vector2 mouse)
+    {
+        Raylib.DrawRectangle(0, 0, windowWidth, windowHeight, new Color(0, 0, 0, 140));
+
+        Rectangle panel = new Rectangle(windowWidth / 2f - 180f, windowHeight / 2f - 90f, 360f, 185f);
+        Raylib.DrawRectangleRounded(panel, 0.15f, 8, new Color(35, 40, 35, 240));
+        Raylib.DrawRectangleRoundedLinesEx(panel, 0.15f, 8, 2f, Color.White);
+
+        string title = "Stop Game?";
+        int titleSize = 34;
+        int titleWidth = Raylib.MeasureText(title, titleSize);
+        Raylib.DrawText(title, (windowWidth - titleWidth) / 2, (int)panel.Y + 22, titleSize, Color.White);
+
+        string subtitle = "Return to the Start screen?";
+        int subSize = 19;
+        int subWidth = Raylib.MeasureText(subtitle, subSize);
+        Raylib.DrawText(subtitle, (windowWidth - subWidth) / 2, (int)panel.Y + 68, subSize, Color.RayWhite);
+
+        bool yesHovered = Raylib.CheckCollisionPointRec(mouse, confirmYesRect);
+        Color yesColor = yesHovered ? new Color(210, 75, 75, 255) : new Color(175, 55, 55, 255);
+        Raylib.DrawRectangleRounded(confirmYesRect, 0.25f, 8, yesColor);
+        Raylib.DrawRectangleRoundedLinesEx(confirmYesRect, 0.25f, 8, 2f, Color.White);
+
+        int yesWidth = Raylib.MeasureText("Yes", 22);
+        Raylib.DrawText(
+            "Yes",
+            (int)(confirmYesRect.X + (confirmYesRect.Width - yesWidth) / 2f),
+            (int)(confirmYesRect.Y + (confirmYesRect.Height - 22) / 2f),
+            22,
+            Color.White);
+
+        bool noHovered = Raylib.CheckCollisionPointRec(mouse, confirmNoRect);
+        Color noColor = noHovered ? new Color(70, 190, 90, 255) : new Color(50, 155, 70, 255);
+        Raylib.DrawRectangleRounded(confirmNoRect, 0.25f, 8, noColor);
+        Raylib.DrawRectangleRoundedLinesEx(confirmNoRect, 0.25f, 8, 2f, Color.White);
+
+        int noWidth = Raylib.MeasureText("No", 22);
+        Raylib.DrawText(
+            "No",
+            (int)(confirmNoRect.X + (confirmNoRect.Width - noWidth) / 2f),
+            (int)(confirmNoRect.Y + (confirmNoRect.Height - 22) / 2f),
+            22,
+            Color.White);
     }
 
     private void DrawStartOverlay(Vector2 mouse)

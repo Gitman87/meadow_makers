@@ -39,7 +39,8 @@ internal class Program
                 meadowRenderer.ShowActionFields = !meadowRenderer.ShowActionFields;
             }
 
-            if (Raylib.IsKeyPressed(KeyboardKey.Space)
+            if (!hud.IsStopConfirmOpen
+                && Raylib.IsKeyPressed(KeyboardKey.Space)
                 && (meadow.State == GameState.Running || meadow.State == GameState.Paused))
             {
                 audio.PlayButtonClick();
